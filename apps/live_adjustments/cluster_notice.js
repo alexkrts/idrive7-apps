@@ -12,8 +12,7 @@
  *   - Without cluster-render nothing happens, but a line in the log. Never throws: the flap goes on without it.
  */
 const { Canvas } = require('./kit/canvas');
-let ClusterRender = null;
-try { ClusterRender = require('./cluster_render_client').ClusterRender; } catch (e) { /* logged at the first message */ }
+const { ClusterRender } = require('./cluster_render_client');
 
 const SETTING = 'clusterNotice';
 const W = 440, H = 104;
@@ -26,7 +25,7 @@ const FADE_MS = 400;                   // the service fades it out (250 ms) befo
 const WHITE = '#ffffff', DIM = '#aeb8c6', LINE = '#e9e4e2', AMBER = '#ffb31a', GROUND = [9, 13, 30, 242];
 
 /**
- * What to say once the shortcut's command is through: { text, color }. auto: AutoFlap, state: the controller's.
+ * What to say once the shortcut's command is through: { text, sub, color }. auto: AutoFlap, state: the controller's.
  * A command the DME did not take is never shown as done.
  */
 function flapMessage(auto, state, simulated) {
@@ -77,7 +76,7 @@ class ClusterNotice {
         this.get = opts.get;
         this.log = opts.log;
         this.may = opts.may || (() => true);
-        this.make = opts.make || (() => (ClusterRender ? new ClusterRender('live_adjustments') : null));
+        this.make = opts.make || (() => new ClusterRender('live_adjustments'));
         this.times = Object.assign({ show: SHOW_MS, wait: WAIT_MS, fade: FADE_MS }, opts.times);
         this.cr = null;
         this.layer = 0;
@@ -94,7 +93,6 @@ class ClusterNotice {
             const d = draw(m).d, px = Buffer.from(d.buffer, d.byteOffset, d.length);
             this._close();
             const cr = this.cr = this.make();
-            if (!cr) { this.log.warn('cluster notice: cluster_render_client.js is missing from the app'); return; }
             const mine = (fn) => (...a) => { if (this.cr !== cr) return; try { fn(...a); } catch (e) { this._failed(e); } };
             cr.on('ready', mine(() => {
                 // (an older service names no targets: asked anyway, it refuses what it has not)
@@ -128,4 +126,4 @@ class ClusterNotice {
     }
 }
 
-module.exports = { ClusterNotice, flapMessage, draw, SETTING };
+module.exports = { ClusterNotice, flapMessage, draw };

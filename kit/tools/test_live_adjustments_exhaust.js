@@ -536,7 +536,7 @@ async function languageTests() {
             const words = JSON.parse(fs.readFileSync(path.join(KIT, 'locales', lang + '.json'), 'utf8'));
             const labels = [];
             spec.screens.forEach((s) => (s.buttons || []).forEach((b) => labels.push(b[1])));
-            spec.settings.filter((s) => s.key === 'hold' || s.key === 'closeLimit')
+            spec.settings.filter((s) => s.key === 'hold' || s.key === 'closeLimit' || s.key === 'clusterNotice')
                 .forEach((s) => { labels.push(s.label); (s.options || []).forEach((o) => labels.push(o[1])); });
             const need = labels.filter((l) => l && /[A-Za-z]{2}/.test(l) && !/^\d/.test(l));
             assert.deepStrictEqual(need.filter((l) => !Object.prototype.hasOwnProperty.call(words, l)), []);

@@ -167,12 +167,13 @@ async function runEngineConfig(ctx) {
                 repaint();
             });
         }
+        // the result of the flap's Cancel hold (below) as a short message in the cluster (setting, off by default); not
+        // while the car starts or switches off
+        const notice = new ClusterNotice({ get: (k) => settings.get(k), log,
+            may: () => { const c = car.data().condition; return c >= 7 && c !== 8 && c !== 12; } });
         // the cruise Cancel key held 4 s: xDrive off / back on (its setting, xDrive on, never under Stop all);
         // the BDC is read only with the ignition on and the car stationary. Or the exhaust flap (#342): Open and back,
         // read with the ignition on, driving too
-        // its result as a short message in the cluster (setting, off by default); not while the car starts or switches off
-        const notice = new ClusterNotice({ get: (k) => settings.get(k), log,
-            may: () => { const c = car.data().condition; return c >= 7 && c !== 8 && c !== 12; } });
         const hold = new CancelHold(ctx, {
             fire: () => (panicked ? null : xdrive.triggerToggle().then(repaint)),
             fireFlap: () => (panicked ? null : auto.toggle().then(() => { notice.show(flapMessage(auto, controller.state, controller.simulated)); return repaint(); })),
