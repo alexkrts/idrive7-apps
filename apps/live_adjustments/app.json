@@ -8,7 +8,7 @@
       "description": "适用于 BMW MGU ID7。可通过原车诊断连接开启或关闭排气阀门、交回原厂控制，或按驾驶模式控制（Sport 开启，Eco Pro 关闭）。持续保持设定以防 DME 超时恢复，超过设定转速时解除强制关闭。选用 BM3、MHD 或 MG Flasher 后可切换发动机程序（可自定义名称），调整排气回火、ASD、最大冷却和代客模式。数据记录：记录发动机控制单元的数值，可通过二维码存到手机或复制到 U 盘。实验性 xDrive 关闭功能有独立开关，重新点火后恢复。"
     }
   },
-  "version": "0.10.1",
+  "version": "0.10.2",
   "vendor": "custom",
   "loggingId": "OAA0",
   "iconGlyph": "sliders",
@@ -106,6 +106,7 @@
     {"key": "xdrive", "label": "xDrive (experimental)", "type": "choice", "default": "off", "options": [["off", "Off · nothing is sent (safe)"], ["on", "On · xDrive tab, xDrive off until ignition off"]], "modern": {"at": 7, "group": "xDrive and steering wheel"}},
     {"key": "xdriveWheel", "label": "Steering wheel: hold Cancel", "type": "choice", "default": "off", "options": [["off", "Off · the steering wheel is not read"], ["learn", "Learn · hold Cancel 3 s, release"], ["on", "xDrive · hold Cancel: xDrive off / on"], ["flap", "Exhaust flap · hold Cancel: open / back"]], "modern": {"at": 8, "group": "xDrive and steering wheel", "label": "Hold Cancel on the steering wheel"}},
     {"key": "xdriveWheelHold", "label": "Steering wheel: how long Cancel is held", "type": "choice", "default": "4", "options": [["2", "2 s"], ["3", "3 s"], ["4", "4 s"]], "modern": {"at": 9, "group": "xDrive and steering wheel", "label": "How long to hold it"}},
+    {"key": "clusterNotice", "label": "Flap message in the cluster (experimental)", "type": "bool", "default": false, "when": {"xdriveWheel": ["flap"]}, "modern": {"at": 9.5, "group": "xDrive and steering wheel"}},
     {"key": "mapPin", "label": "PIN for Engine Map and Burbles", "type": "bool", "default": false, "when": {"tuner": ["bm3", "mhd", "mgf"]}, "modern": {"at": 2, "group": "Engine tuning"}},
     {"key": "carColour", "label": "Car colour", "type": "choice", "default": "grey", "options": [["grey", "Grey"], ["black", "Black"], ["white", "White"], ["blue", "Blue"], ["red", "Red"]], "when": {"appTheme": "modern"}, "modern": {"at": 14, "group": "Look"}},
     {"key": "carAnim", "label": "Car animations", "type": "bool", "default": true, "when": {"appTheme": "modern"}, "modern": {"at": 15, "group": "Look"}},

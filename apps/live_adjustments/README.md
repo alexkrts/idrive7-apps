@@ -251,6 +251,13 @@ for xDrive (below), but with the ignition on at any speed, xDrive on or off: onl
 flap's command is the app's usual one. The Exhaust Flap tab shows its state in the top left corner. A Cancel
 hold while the cruise control runs also cancels the cruise control, as it always does.
 
+**Message in the cluster** (setting *Flap message in the cluster (experimental)*, ships **Off**): after such a hold the
+instrument cluster shows *Exhaust Flap* and OPEN, CLOSED or OEM for 1 s, or *No answer* when the DME did not take the
+command (*Simulated* under it while disarmed). It needs **cluster-render** (MGU Store, *Cluster renderer*) and iDrive 7.
+It is drawn on cluster-render's `panel`, over the map, in the lower middle between the gauges; while it shows, the cluster takes BMW's media
+widget away. It never takes the place from BMW's own content: a message that can't show within 5 s is dropped.
+Not yet tried in a car. Code: `cluster_notice.js`, `cluster_render_client.js` (from robertnisipeanu/idrive-apps, MPL-2.0).
+
 ### xDrive by the steering wheel (experimental)
 
 Setting *Steering wheel: hold Cancel* → *xDrive* (ships **Off**; only with *xDrive (experimental)* on). Holding the
