@@ -556,7 +556,7 @@ async function specTests() {
     const S = {};
     spec.settings.forEach((s) => { S[s.key] = s; });
     await t('app.json: Engine Config\'s settings kept (names, defaults, Disarmed), in groups, Hold and the Close limit after the arm switch', async () => {
-        assert.deepStrictEqual(spec.settings.map((s) => s.key), ['appTheme', 'tuner', 'arm', 'hold', 'openAtStart', 'closeLimit', 'xdrive', 'xdriveWheel', 'xdriveWheelHold', 'mapPin', 'carColour', 'carAnim', 'theme', 'layout', 'renderer', 'demo', 'mapNames', 'logValues', 'mapPinCode']);
+        assert.deepStrictEqual(spec.settings.map((s) => s.key), ['appTheme', 'tuner', 'arm', 'hold', 'openAtStart', 'closeLimit', 'xdrive', 'xdriveWheel', 'xdriveWheelHold', 'clusterNotice', 'mapPin', 'carColour', 'carAnim', 'theme', 'layout', 'renderer', 'demo', 'mapNames', 'logValues', 'mapPinCode']);
         assert.deepStrictEqual([S.arm.label, S.arm.default, S.tuner.default, S.xdrive.default, S.xdriveWheel.default], ['Exhaust Flap', 'off', 'off', 'off', 'off']);
         assert.deepStrictEqual([S.hold.default, S.closeLimit.default], ['on', '4000']);
         assert.ok(spec.autostart === true && S.openAtStart.default === 'off', 'started with the car, Open after every start off');
@@ -568,6 +568,76 @@ async function specTests() {
     });
 }
 
+/* --------------------------------------------------------------------------------- cluster_notice.js -- */
+
+async function noticeTests() {
+    const { ClusterNotice, flapMessage, draw } = require(path.join(APP, 'cluster_notice'));
+    const { ClusterRender } = require(path.join(APP, 'cluster_render_client'));
+    const os = require('os'), net = require('net');
+    const times = { show: 80, wait: 250, fade: 30 };
+    /** cluster-render, as far as a message needs it; state: what it says of the layer */
+    const service = (targets, state) => new Promise((done) => {
+        const file = path.join(os.tmpdir(), 'crn-' + process.pid + '-' + Math.random().toString(36).slice(2, 7) + '.sock'), got = [];
+        const srv = net.createServer((s) => {
+            let b = Buffer.alloc(0);
+            const say = (o) => { const j = Buffer.from(JSON.stringify(o)), h = Buffer.alloc(5); h.writeUInt32LE(j.length + 1, 0); h[4] = 0x4a; s.write(Buffer.concat([h, j])); };
+            s.on('error', () => {}); s.on('close', () => got.push('closed'));
+            s.on('data', (d) => {
+                b = Buffer.concat([b, d]);
+                while (b.length >= 5 && b.length >= 4 + b.readUInt32LE(0)) {
+                    const n = b.readUInt32LE(0), type = b[4], body = b.slice(5, 4 + n); b = b.slice(4 + n);
+                    if (type === 0x46) { got.push('pixels ' + (body.length - 14)); if (state) say({ ev: 'layer', ref: body.readUInt32LE(0), state }); continue; }
+                    const m = JSON.parse(body.toString()); got.push(m);
+                    if (m.op === 'hello') say({ ev: 'hello', backend: 'id7', targets });
+                }
+            });
+        });
+        srv.listen(file, () => done({ got, file, end: () => srv.close() }));
+    });
+    const notice = (file, on) => new ClusterNotice({ get: () => on !== false, log: quiet, times, make: () => new ClusterRender('t', file) });
+    const ops = (got) => got.map((m) => (typeof m === 'string' ? m.split(' ')[0] : m.op));
+
+    await t('cluster message: what the DME took, never a command it did not', async () => {
+        const ok = { accepted: true };
+        assert.strictEqual(flapMessage({ sent: 'OPEN' }, ok, false).text, 'OPEN');
+        assert.strictEqual(flapMessage({ sent: 'OEM', desired: 'CLOSED', paused: true }, ok, false).text, 'OEM', 'Close paused by the rpm guard');
+        assert.deepStrictEqual([{ accepted: false }, { accepted: null }, null].map((s) => flapMessage({ sent: 'OPEN' }, s, false).text), ['No answer', 'No answer', 'No answer']);
+        assert.strictEqual(flapMessage({ sent: 'OPEN' }, ok, true).sub, 'Simulated');
+        assert.strictEqual(flapMessage({ sent: 'CLOSED', linkOn: true }, ok, false).sub, 'Drive mode');
+    });
+    await t('cluster message: shown on the panel, hidden, the connection let go', async () => {
+        const s = await service('map:1088x480,panel:1920x720,hud:800x480', 'shown'), n = notice(s.file);
+        n.show(flapMessage({ sent: 'OPEN' }, { accepted: true }, false));
+        await sleep(300);
+        assert.deepStrictEqual(ops(s.got), ['hello', 'layer', 'pixels', 'set', 'closed']);
+        const l = s.got[1];
+        assert.ok(l.target === 'panel' && l.class === 'alert' && l.contend === undefined && l.x >= 0 && l.x + l.w <= 1920 && l.y + l.h <= 720, JSON.stringify(l));
+        assert.strictEqual(s.got[2], 'pixels ' + l.w * l.h * 4);
+        assert.ok(s.got[3].visible === 0 && n.cr === null);
+        s.end();
+    });
+    await t('cluster message: never shown late, nothing on iDrive 8, without the service or with the setting off', async () => {
+        const wait = await service('panel:1920x720', 'waiting'), a = notice(wait.file); a.show({ text: 'OPEN', color: '#fff' });
+        const id8 = await service('map:874x749,hud:353x203', null), b = notice(id8.file); b.show({ text: 'OPEN', color: '#fff' });
+        const c = notice(path.join(os.tmpdir(), 'crn-none.sock')); c.show({ text: 'OPEN', color: '#fff' });
+        const off = await service('panel:1920x720', 'shown'), d = notice(off.file, false); d.show({ text: 'OPEN', color: '#fff' });
+        await sleep(120); assert.ok(a.cr && !b.cr && c.cr && !d.cr, 'waiting; iDrive 8: closed at once; off: none');
+        await sleep(250); assert.ok(!a.cr && !c.cr, 'given up');
+        assert.ok(wait.got.indexOf('closed') > 0 && off.got.length === 0);
+        [wait, id8, off].forEach((s) => s.end());
+    });
+    await t('cluster message: a second one takes the first one\'s place', async () => {
+        const s = await service('panel:1920x720', 'shown'), n = notice(s.file);
+        n.show({ text: 'OPEN', color: '#fff' }); await sleep(50); n.show({ text: 'CLOSED', color: '#fff' });
+        await sleep(60); assert.ok(n.cr && n.up, 'the second has its own time');
+        await sleep(150); assert.ok(!n.cr); assert.strictEqual(s.got.filter((m) => m === 'closed').length, 2);
+        s.end();
+    });
+    await t('cluster message: drawn in every state', async () => {
+        for (const text of ['OPEN', 'CLOSED', 'OEM', 'No answer']) assert.ok(draw({ text, sub: 'Simulated', color: '#ffffff' }).d.some((v) => v > 200), text);
+    });
+}
+
 (async () => {
     await autoTests();
     await controllerTests();
@@ -575,6 +645,7 @@ async function specTests() {
     await pictureTests();
     await languageTests();
     await specTests();
+    await noticeTests();
     results.forEach((l) => console.log(l));
     const failed = results.filter((l) => l.startsWith('FAIL')).length;
     console.log(failed ? failed + ' of ' + results.length + ' failed' : 'Engine Config Exhaust Flap checks: all ' + results.length + ' passed');

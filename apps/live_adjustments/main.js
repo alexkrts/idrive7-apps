@@ -35,6 +35,7 @@ const { TuneControl } = require('./tune');
 const { XDriveControl } = require('./xdrive');
 const { XDriveLive } = require('./xdrive_live');
 const { CancelHold } = require('./cancel_hold');
+const { ClusterNotice, flapMessage } = require('./cluster_notice');
 const { rescan, EVERY_MS: RESCAN_MS } = require('./rescan');
 const Car = require('./kit/car');
 const { AutoFlap } = require('./auto');
@@ -169,9 +170,12 @@ async function runEngineConfig(ctx) {
         // the cruise Cancel key held 4 s: xDrive off / back on (its setting, xDrive on, never under Stop all);
         // the BDC is read only with the ignition on and the car stationary. Or the exhaust flap (#342): Open and back,
         // read with the ignition on, driving too
+        // its result as a short message in the cluster (setting, off by default); not while the car starts or switches off
+        const notice = new ClusterNotice({ get: (k) => settings.get(k), log,
+            may: () => { const c = car.data().condition; return c >= 7 && c !== 8 && c !== 12; } });
         const hold = new CancelHold(ctx, {
             fire: () => (panicked ? null : xdrive.triggerToggle().then(repaint)),
-            fireFlap: () => (panicked ? null : auto.toggle().then(repaint)),
+            fireFlap: () => (panicked ? null : auto.toggle().then(() => { notice.show(flapMessage(auto, controller.state, controller.simulated)); return repaint(); })),
             armed: () => xdrive.enabled,
             window: () => xdrive.wheelWindow(),
             flapWindow: () => { const d = car.data(); return !d.demo && d.condition >= 7; },

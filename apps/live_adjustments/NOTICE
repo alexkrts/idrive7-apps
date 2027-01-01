@@ -1,4 +1,5 @@
-Engine Config is MIT-licensed (LICENSE in the repository), except the pictures of the car in car.pics.
+Engine Config is MIT-licensed (LICENSE in the repository), except the pictures of the car in car.pics and
+cluster_render_client.js (Robert Nisipeanu, https://github.com/robertnisipeanu/idrive-apps, Mozilla Public License 2.0).
 
 The car
   Title:    2021 BMW M3 (G80)
